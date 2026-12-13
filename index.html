@@ -1,0 +1,1194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StereoHOI: Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos</title>
+  <meta name="description" content="StereoHOI recovers metric 3D hand-object interaction from egocentric stereo videos by adapting a frozen monocular hand foundation model via alternating cross-view attention, paired with a template-free video pipeline.">
+  <meta name="keywords" content="StereoHOI, 3D hand-object interaction, HOI, egocentric stereo video, metric 3D hand reconstruction, HOT3D, SHOW3D, Project Aria, Meta Quest 3">
+  <meta name="author" content="Qiwei Wang, Xiangting Meng, Xingxing Zuo, Yujiao Shi">
+  <meta name="robots" content="index, follow">
+  <meta name="theme-color" content="#10151d">
+
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="StereoHOI: Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos">
+  <meta property="og:description" content="StereoHOI directly recovers metric 3D hands from egocentric stereo video via alternating cross-view attention and aligns hands and stereo-scaled object meshes in a shared metric coordinate frame.">
+  <meta property="og:url" content="https://eacsai.github.io/StereoHOI-page/">
+  <meta property="og:image" content="https://eacsai.github.io/StereoHOI-page/media/overview_poster.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="StereoHOI: Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos">
+  <meta name="twitter:description" content="Metric 3D hand-object interaction recovery from egocentric stereo videos across HOT3D (Project Aria) and SHOW3D (Meta Quest 3).">
+  <meta name="twitter:image" content="https://eacsai.github.io/StereoHOI-page/media/overview_poster.jpg">
+
+  <meta name="citation_title" content="StereoHOI: Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos">
+  <meta name="citation_author" content="Wang, Qiwei">
+  <meta name="citation_author" content="Meng, Xiangting">
+  <meta name="citation_author" content="Zuo, Xingxing">
+  <meta name="citation_author" content="Shi, Yujiao">
+  <meta name="citation_publication_date" content="2026">
+
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ScholarlyArticle",
+    "headline": "StereoHOI: Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos",
+    "alternativeHeadline": "StereoHOI",
+    "description": "StereoHOI directly recovers metric 3D hands by fusing monocular hand priors from a frozen hand foundation model within an alternating cross-view attention framework, paired with a template-free stereo video pipeline for hand-object interaction recovery.",
+    "author": [
+      {"@type": "Person", "name": "Qiwei Wang", "affiliation": {"@type": "Organization", "name": "ShanghaiTech University"}},
+      {"@type": "Person", "name": "Xiangting Meng", "affiliation": {"@type": "Organization", "name": "ShanghaiTech University"}},
+      {"@type": "Person", "name": "Xingxing Zuo", "affiliation": {"@type": "Organization", "name": "Mohamed bin Zayed University of Artificial Intelligence (MBZUAI)"}},
+      {"@type": "Person", "name": "Yujiao Shi", "affiliation": {"@type": "Organization", "name": "ShanghaiTech University"}}
+    ],
+    "datePublished": "2026",
+    "url": "https://eacsai.github.io/StereoHOI-page/",
+    "keywords": ["StereoHOI", "3D hand-object interaction", "egocentric stereo video", "metric 3D hand reconstruction", "HOT3D", "SHOW3D"]
+  }
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #10151d;
+      --bg-soft: #171e29;
+      --panel: #1c2531;
+      --ink: #f5f2ec;
+      --muted: #a5adb9;
+      --line: rgba(238, 234, 226, .12);
+      --purple: #b5a5ff;
+      --purple-deep: #7563c8;
+      --apricot: #f2b780;
+      --mint: #c5e0cb;
+      --hot3d-fg: #f4be88;
+      --hot3d-bg: rgba(242, 183, 128, .13);
+      --hot3d-line: rgba(242, 183, 128, .38);
+      --show3d-fg: #9ce0c4;
+      --show3d-bg: rgba(156, 224, 196, .12);
+      --show3d-line: rgba(156, 224, 196, .36);
+      --radius: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      overflow-x: clip;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 78% 4%, rgba(133, 111, 209, .18), transparent 31rem),
+        radial-gradient(circle at 0 48%, rgba(70, 108, 126, .1), transparent 36rem),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    :focus-visible { outline: 2px solid var(--apricot); outline-offset: 4px; }
+    .shell { width: min(1380px, calc(100% - 72px)); margin-inline: auto; }
+    .shell-narrow { width: min(1040px, calc(100% - 72px)); margin-inline: auto; }
+    .ico { width: 17px; height: 17px; flex-shrink: 0; display: block; }
+
+    /* Top sticky navbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(16, 21, 29, .88);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 780; letter-spacing: -.04em; }
+    .brand-mark {
+      width: 26px; height: 26px; position: relative; transform: rotate(-20deg);
+      border: 2px solid var(--purple); border-radius: 8px;
+    }
+    .brand-mark::before, .brand-mark::after {
+      content: ""; position: absolute; width: 8px; height: 8px;
+      border: 2px solid var(--apricot); border-radius: 50%; background: var(--bg);
+    }
+    .brand-mark::before { top: -7px; right: -7px; }
+    .brand-mark::after { bottom: -7px; left: -7px; }
+    .nav-links { display: flex; align-items: center; gap: 26px; color: #bec4cf; font-size: 13px; font-weight: 650; }
+    .nav-links a:hover { color: white; }
+    .nav-note { color: var(--apricot); font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .16em; }
+
+    .eyebrow {
+      color: var(--apricot); text-transform: uppercase; letter-spacing: .2em;
+      font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .dataset-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 999px;
+      font: 800 9.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .1em; text-transform: uppercase; line-height: 1.25;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .dataset-badge::before {
+      content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor;
+    }
+    .badge-hot3d {
+      color: var(--hot3d-fg); background: var(--hot3d-bg); border: 1px solid var(--hot3d-line);
+    }
+    .badge-show3d {
+      color: var(--show3d-fg); background: var(--show3d-bg); border: 1px solid var(--show3d-line);
+    }
+
+    /* Academic Hero Header */
+    .paper-hero {
+      padding-block: 68px 46px;
+      text-align: center;
+    }
+    .publication-acronym {
+      display: inline-flex; align-items: center; gap: 8px;
+      margin: 0 0 18px;
+      padding: 6px 15px; border-radius: 999px;
+      border: 1px solid rgba(181, 165, 255, .36);
+      background: rgba(181, 165, 255, .1);
+      color: var(--purple);
+      font: 750 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .16em; text-transform: uppercase;
+    }
+    .publication-title {
+      max-width: 980px; margin: 0 auto 24px;
+      font-size: clamp(32px, 4.1vw, 54px);
+      line-height: 1.15; letter-spacing: -.04em; font-weight: 790;
+      color: var(--ink);
+    }
+    .publication-title em { font-style: normal; color: var(--purple); }
+    .publication-authors {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px;
+      font-size: clamp(16px, 1.5vw, 19.5px); font-weight: 600;
+      color: #edf0f5; margin-bottom: 12px;
+    }
+    .publication-authors sup { color: var(--apricot); font-size: 0.7em; margin-left: 2px; }
+    .publication-affiliations {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 26px;
+      color: #b7c0ce; font-size: 15px; line-height: 1.6;
+    }
+    .publication-affiliations sup { color: var(--apricot); margin-right: 3px; }
+    .publication-notes {
+      margin-top: 8px; color: #94a0b2; font-size: 13px;
+    }
+    .publication-links {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+      margin-top: 30px;
+    }
+    .button {
+      min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 10px 20px; border-radius: 999px; border: 1px solid transparent;
+      font-weight: 700; font-size: 14px;
+      transition: transform .2s, background .2s, border-color .2s;
+    }
+    a.button:hover, button.button:hover { transform: translateY(-2px); }
+    .button-primary { background: var(--apricot); color: #1a1d25; }
+    .button-primary:hover { background: #ffd0a4; }
+    .button-ghost { background: rgba(255,255,255,.045); border-color: var(--line); color: var(--ink); }
+    .button-ghost:hover { border-color: rgba(181,165,255,.5); background: rgba(181,165,255,.09); }
+    .button-soon {
+      background: rgba(255,255,255,.03);
+      border: 1px dashed rgba(238, 234, 226, .24);
+      color: #c6cdd8;
+      cursor: default;
+    }
+    .soon-tag {
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(181, 165, 255, .14);
+      color: var(--purple);
+      font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: .04em;
+    }
+
+    /* Overview Video */
+    .overview-section {
+      padding-block: 10px 72px;
+    }
+    .overview-frame {
+      overflow: hidden;
+      border-radius: 26px;
+      border: 1px solid rgba(181, 165, 255, .28);
+      background: #141c27;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, .42);
+    }
+    .overview-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+      padding: 15px 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .02);
+    }
+    .overview-head-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .overview-head strong { font-size: 14px; letter-spacing: -.01em; color: var(--ink); }
+    .overview-video {
+      display: block; width: 100%; aspect-ratio: 16 / 9;
+      background: #0b1017;
+    }
+    .overview-caption {
+      max-width: 900px; margin: 18px auto 0;
+      text-align: center; color: var(--muted);
+      font-size: 14.5px; line-height: 1.75;
+    }
+    .overview-stats {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 34px;
+      margin-top: 26px; padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+    .overview-stats div { text-align: center; }
+    .overview-stats span { display: block; color: #96a1b2; font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; }
+    .overview-stats strong { display: block; color: var(--ink); margin-top: 6px; font-size: 16.5px; font-weight: 710; letter-spacing: -.02em; }
+    .overview-stats .meta-sub { font-style: normal; font-size: 12.5px; font-weight: 600; color: #b6bfcc; margin-left: 3px; }
+
+    /* Abstract Section */
+    .abstract-section {
+      background: linear-gradient(180deg, rgba(181,165,255,.045), rgba(255,255,255,.015) 50%, transparent);
+    }
+    .abstract-box {
+      max-width: 900px; margin-inline: auto;
+    }
+    .abstract-box .eyebrow { text-align: center; }
+    .abstract-box h2 { text-align: center; margin: 11px 0 26px; font-size: clamp(30px, 3vw, 44px); line-height: 1.15; letter-spacing: -.045em; }
+    .abstract-body {
+      padding: 32px 38px;
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: rgba(23, 30, 41, .86);
+      color: #d6dce6;
+      font-size: 16px;
+      line-height: 1.88;
+      text-align: justify;
+    }
+    .abstract-body p { margin: 0; }
+    .abstract-body p + p { margin-top: 16px; }
+    .abstract-body strong { color: var(--ink); font-weight: 700; }
+
+    /* Main Sections */
+    .section { padding-block: 86px; border-top: 1px solid var(--line); }
+    .section-head { display: flex; justify-content: space-between; align-items: end; gap: 30px; margin-bottom: 32px; }
+    .section h2 { margin: 11px 0 0; font-size: clamp(32px, 3.3vw, 50px); line-height: 1.12; letter-spacing: -.055em; }
+    .section-intro { max-width: 520px; margin: 0; color: var(--muted); line-height: 1.8; font-size: 15px; }
+    .micro { font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; letter-spacing: .15em; }
+
+    /* 01 Motion Videos */
+    .motion-section { background: linear-gradient(180deg, rgba(181,165,255,.04), transparent 72%); }
+    .motion-layout { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(295px, .72fr); gap: 18px; align-items: start; }
+    .motion-player { overflow: hidden; min-width: 0; border: 1px solid var(--line); border-radius: 27px; background: #171f2b; box-shadow: 0 28px 75px rgba(0,0,0,.28); }
+    .motion-player-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 25px 18px; }
+    .motion-player-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .motion-player-head h3 { margin: 7px 0 0; font-size: 26px; letter-spacing: -.045em; }
+    .motion-player-head .micro { color: var(--mint); text-align: right; }
+    .motion-perspectives { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 11px 18px; background: #0f151e; color: #bbc6d4; font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .09em; }
+    .motion-perspectives span:last-child { text-align: right; }
+    .motion-video { display: block; width: 100%; aspect-ratio: 1936 / 720; background: #080c12; object-fit: contain; }
+    .motion-player-foot { display: flex; justify-content: space-between; gap: 22px; align-items: start; padding: 19px 25px 22px; }
+    .motion-player-foot small { display: block; color: #95a1af; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; }
+    .motion-player-foot strong { display: block; margin-top: 7px; color: #f1ede5; font-size: 14px; line-height: 1.5; }
+    .motion-player-foot p { max-width: 340px; margin: 0; color: #aebac8; font-size: 12px; line-height: 1.6; text-align: right; }
+    .motion-sidebar { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+    .dataset-filters {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+      padding: 6px; border: 1px solid var(--line); border-radius: 15px; background: #141b26;
+    }
+    .filter-pill {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 10px; border: 1px solid transparent; border-radius: 10px;
+      background: transparent; color: #aeb8c6; font-size: 12px; font-weight: 720;
+      letter-spacing: -.01em; transition: background .18s, color .18s, border-color .18s;
+      white-space: nowrap;
+    }
+    .filter-pill:hover:not(.active) { color: #fff; background: rgba(255,255,255,.05); }
+    .filter-pill.active { color: #151924; background: var(--purple); }
+    .filter-pill[data-filter="HOT3D"].active { background: var(--apricot); color: #1a1d25; }
+    .filter-pill[data-filter="SHOW3D"].active { background: var(--show3d-fg); color: #10201a; }
+    .filter-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+    .dot-hot3d { background: var(--hot3d-fg); }
+    .dot-show3d { background: var(--show3d-fg); }
+    .filter-pill.active .filter-dot { background: currentColor; opacity: .7; }
+    .motion-list {
+      display: grid; gap: 8px;
+      max-height: 525px; overflow-y: auto; padding-right: 4px;
+      scrollbar-width: thin; scrollbar-color: rgba(181,165,255,.35) transparent;
+    }
+    .motion-list::-webkit-scrollbar { width: 6px; }
+    .motion-list::-webkit-scrollbar-track { background: transparent; }
+    .motion-list::-webkit-scrollbar-thumb { background: rgba(181,165,255,.3); border-radius: 999px; }
+    .motion-card {
+      display: grid; grid-template-columns: 26px minmax(0,1fr) 16px; gap: 10px; align-items: center;
+      width: 100%; min-height: 82px; padding: 12px 13px; border: 1px solid var(--line); border-radius: 16px;
+      color: var(--ink); background: #1b2430; text-align: left;
+      transition: border-color .2s, background .2s, transform .2s;
+    }
+    .motion-card[hidden] { display: none; }
+    .motion-card:hover { transform: translateX(3px); border-color: rgba(181,165,255,.55); }
+    .motion-card.active { border-color: rgba(181,165,255,.78); background: linear-gradient(120deg,#302e4c,#222b3b); }
+    .motion-card-index { align-self: start; padding-top: 2px; color: var(--apricot); font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .motion-card-copy { min-width: 0; }
+    .motion-card-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .motion-card-top small { color: #a7b2c0; font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .1em; }
+    .motion-card-copy strong { display: block; margin-top: 5px; font-size: 16.5px; letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .motion-card-copy .motion-card-meta { display: block; margin-top: 4px; color: #aab6c3; font-size: 11px; line-height: 1.4; }
+    .motion-card-arrow { color: var(--apricot); font-size: 18px; }
+    .motion-provenance { display: grid; grid-template-columns: minmax(170px,.34fr) 1fr; gap: 24px; margin-top: 20px; padding: 21px 25px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,255,255,.025); }
+    .motion-provenance strong { color: var(--apricot); font-size: 13px; }
+    .motion-provenance p { margin: 0; color: #aab6c3; font-size: 12.5px; line-height: 1.75; }
+    .motion-status { margin: 14px 0 0; color: #8e9bac; font-size: 12px; }
+
+    /* 02 Temporal Keyframes */
+    .explorer { overflow: hidden; border-radius: 27px; background: var(--bg-soft); border: 1px solid var(--line); box-shadow: 0 24px 65px rgba(0,0,0,.21); }
+    .explorer-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+    .clip-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .clip-tab {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px;
+      background: rgba(255,255,255,.02); color: #aeb7c5; font-size: 13px; font-weight: 720;
+      transition: background .18s, color .18s, border-color .18s;
+    }
+    .clip-tab.active { color: #151924; background: var(--purple); border-color: transparent; }
+    .clip-tab.active .dataset-badge {
+      color: #151924; background: rgba(21, 25, 36, .14); border-color: rgba(21, 25, 36, .28);
+    }
+    .clip-tab:hover:not(.active) { border-color: rgba(255,255,255,.26); color: white; }
+    .live-pill { display: inline-flex; align-items: center; gap: 8px; color: #cdd6d8; }
+    .live-pill::before { content: ""; width: 7px; height: 7px; background: #a6d7b6; border-radius: 50%; box-shadow: 0 0 0 4px rgba(166,215,182,.1); }
+    .stage { display: grid; grid-template-columns: minmax(0, 1.42fr) repeat(2, minmax(0, 1fr)); gap: 9px; padding: 9px; }
+    .view { min-width: 0; overflow: hidden; position: relative; border-radius: 16px; background: #e7e8ec; }
+    .view canvas { display: block; width: 100%; height: 100%; aspect-ratio: 1; object-fit: contain; }
+    .view-main canvas { aspect-ratio: 4/3; }
+    .view-tag {
+      position: absolute; z-index: 2; top: 13px; left: 13px; padding: 8px 10px;
+      border-radius: 7px; color: #19202b; background: rgba(255,255,255,.9);
+      font: 800 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .07em;
+    }
+    .stage-note { padding: 10px 25px 0; color: #aab4c0; font-size: 13px; line-height: 1.5; }
+    .controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 20px; align-items: center; padding: 18px 25px 24px; }
+    .transport { display: flex; align-items: center; gap: 7px; }
+    .icon-button { width: 41px; height: 41px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.04); color: var(--ink); font-size: 17px; }
+    .icon-button:hover { background: rgba(255,255,255,.12); }
+    .icon-button.play { width: 52px; background: var(--apricot); color: #1c2028; border-color: transparent; font-weight: 800; }
+    .seek-wrap { display: grid; gap: 9px; min-width: 0; }
+    .seek-wrap input { width: 100%; margin: 0; accent-color: var(--apricot); cursor: pointer; }
+    .frame-ticks { display: flex; justify-content: space-between; gap: 5px; color: #8793a3; font: 650 10px ui-monospace, Menlo, monospace; }
+    .frame-ticks button { padding: 0; color: inherit; border: 0; background: none; font: inherit; }
+    .frame-ticks button.active { color: #fff; }
+    .frame-display { text-align: right; min-width: 110px; }
+    .frame-display span { display: block; color: #8995a6; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; }
+    .frame-display strong { display: block; margin-top: 5px; font: 700 18px ui-monospace, Menlo, monospace; }
+    .sequence-note { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 25px 25px; color: #aab4c0; font-size: 13px; line-height: 1.65; }
+    .sequence-note-copy { min-width: 0; }
+    .sequence-note-copy .dataset-badge { vertical-align: middle; margin-right: 9px; transform: translateY(-1px); }
+    .sequence-note strong { color: #e7e9ec; }
+
+    /* 03 Six-Object Showcase */
+    .gallery { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; }
+    .case {
+      overflow: hidden; position: relative; padding: 0; text-align: left; color: var(--ink);
+      background: #1b2430; border: 1px solid var(--line); border-radius: 21px;
+      transition: transform .22s, border-color .22s, box-shadow .22s;
+    }
+    .case:hover { transform: translateY(-5px); border-color: rgba(181,165,255,.65); box-shadow: 0 20px 40px rgba(0,0,0,.23); }
+    .case-art { display: block; width: 100%; aspect-ratio: 1.25; padding: 12px; background: #dfe2e7; }
+    .case canvas { width: 100%; height: 100%; object-fit: contain; border-radius: 11px; background: #e2e4e8; }
+    .case-copy { display: flex; align-items: end; justify-content: space-between; gap: 10px; padding: 18px 20px 21px; }
+    .case-meta-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .case-copy small { color: var(--apricot); letter-spacing: .11em; font: 700 10px ui-monospace, Menlo, monospace; }
+    .case-copy h3 { margin: 8px 0 0; font-size: 20px; letter-spacing: -.035em; }
+    .case-arrow { color: #bbc5d1; font-size: 22px; }
+    .gallery-note { margin: 22px 0 0; color: #8e9bac; font-size: 12px; line-height: 1.7; }
+
+    /* 04 Reading the Result */
+    .method-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .method-card { min-height: 200px; padding: 27px; background: linear-gradient(145deg,#1d2633,#151d28); border: 1px solid var(--line); border-radius: 20px; }
+    .method-card span { color: var(--apricot); font: 700 12px ui-monospace, Menlo, monospace; }
+    .method-card h3 { font-size: 22px; margin: 22px 0 10px; letter-spacing: -.04em; }
+    .method-card p { margin: 0; color: #aeb9c6; font-size: 13.5px; line-height: 1.8; }
+    .protocol { margin-top: 24px; color: #99a5b5; font-size: 13px; line-height: 1.75; }
+
+    /* BibTeX */
+    .bibtex-section {
+      background: linear-gradient(180deg, rgba(181,165,255,.04), transparent 80%);
+    }
+    .bibtex-card {
+      max-width: 900px; margin-inline: auto;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #151c27;
+      overflow: hidden;
+    }
+    .bibtex-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .02);
+    }
+    .bibtex-header h2 {
+      margin: 0; font-size: 22px; letter-spacing: -.03em;
+    }
+    .copy-bibtex-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 15px; border-radius: 10px;
+      border: 1px solid rgba(181, 165, 255, .36);
+      background: rgba(181, 165, 255, .12);
+      color: var(--ink); font-size: 12.5px; font-weight: 700;
+      transition: background .18s, border-color .18s, color .18s;
+    }
+    .copy-bibtex-btn:hover { background: rgba(181, 165, 255, .22); border-color: var(--purple); }
+    .copy-bibtex-btn.copied { background: rgba(156, 224, 196, .18); border-color: var(--show3d-fg); color: var(--show3d-fg); }
+    #bibtex-code {
+      margin: 0; padding: 22px 24px;
+      overflow-x: auto;
+      font: 500 13.5px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #dbe3ef;
+    }
+
+    /* Footer & Scroll-to-Top */
+    .footer { display: flex; justify-content: space-between; gap: 20px; padding-block: 34px 46px; border-top: 1px solid var(--line); color: #8996a7; font-size: 12.5px; }
+    .footer strong { color: #d8dfe6; }
+    .scroll-to-top {
+      position: fixed; right: 24px; bottom: 24px; z-index: 30;
+      width: 44px; height: 44px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 1px solid rgba(181, 165, 255, .36);
+      background: rgba(23, 30, 41, .92);
+      color: var(--ink);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
+      opacity: 0; pointer-events: none; transform: translateY(10px);
+      transition: opacity .2s, transform .2s, background .2s;
+    }
+    .scroll-to-top.visible { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .scroll-to-top:hover { background: var(--purple); color: #151924; }
+
+    /* Modal Lightbox */
+    dialog {
+      width: min(1200px, calc(100% - 28px)); max-height: min(90vh, 1000px); padding: 0;
+      color: var(--ink); background: #1b2430; border: 1px solid rgba(255,255,255,.23);
+      border-radius: 23px; box-shadow: 0 45px 120px rgba(0,0,0,.66);
+    }
+    dialog::backdrop { background: rgba(4, 8, 13, .8); backdrop-filter: blur(12px); }
+    .dialog-top { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 20px 22px; }
+    .dialog-meta { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .dialog-title small { color: var(--apricot); font: 700 10px ui-monospace, Menlo, monospace; letter-spacing: .1em; }
+    .dialog-title h3 { margin: 5px 0 0; font-size: 23px; }
+    .dialog-close { border: 1px solid var(--line); color: white; background: #283444; width: 39px; height: 39px; border-radius: 50%; font-size: 21px; }
+    .dialog-image { padding: 0 12px; }
+    .dialog-image canvas { display: block; width: 100%; height: auto; border-radius: 10px; background: #e2e4e8; }
+    .dialog-bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 18px 22px 23px; }
+    .dialog-bottom p { margin: 0; color: #afb9c7; font-size: 13px; line-height: 1.7; }
+
+    @media (max-width: 1050px) {
+      .motion-layout { grid-template-columns: minmax(0, 1fr); }
+      .motion-list { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; overflow: visible; padding-right: 0; }
+      .gallery { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .stage { grid-template-columns: 1.2fr 1fr 1fr; }
+    }
+    @media (max-width: 760px) {
+      .shell, .shell-narrow { width: min(100% - 34px, 640px); }
+      .nav { height: 64px; }
+      .nav-links { gap: 14px; font-size: 12px; }
+      .nav-note { display: none; }
+      .paper-hero { padding-block: 48px 34px; }
+      .abstract-body { padding: 22px 22px; font-size: 15px; text-align: left; }
+      .section { padding-block: 68px; }
+      .section-head { align-items: start; flex-direction: column; }
+      .motion-provenance { grid-template-columns: 1fr; gap: 8px; }
+      .stage { grid-template-columns: repeat(2, 1fr); }
+      .view-main { grid-column: 1 / -1; }
+      .view-main canvas { height: auto; }
+      .controls { grid-template-columns: 1fr auto; row-gap: 20px; }
+      .transport { grid-column: 1; }
+      .frame-display { grid-column: 2; grid-row: 1; }
+      .seek-wrap { grid-column: 1 / -1; grid-row: 2; }
+      .method-grid { grid-template-columns: 1fr; }
+      .method-card { min-height: 0; }
+      .footer { flex-direction: column; }
+    }
+    @media (max-width: 520px) {
+      .nav { gap: 10px; }
+      .brand { font-size: 17px; }
+      .nav-links { gap: 11px; }
+      .nav-links a:nth-child(n+4) { display: none; }
+      .motion-player-head { padding: 18px; }
+      .motion-player-head h3 { font-size: 22px; }
+      .motion-player-head .micro { display: none; }
+      .motion-perspectives { padding-inline: 11px; font-size: 8px; }
+      .motion-player-foot { padding: 18px; flex-direction: column; gap: 10px; }
+      .motion-player-foot p { text-align: left; }
+      .motion-list { grid-template-columns: 1fr; }
+      .motion-card { min-height: 80px; }
+      .motion-provenance { padding: 18px; }
+      .gallery { grid-template-columns: 1fr; }
+      .sequence-note, .dialog-bottom { align-items: start; flex-direction: column; }
+      .case-art { aspect-ratio: 1.45; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <button class="scroll-to-top" id="scrollToTop" type="button" title="Scroll to top" aria-label="Scroll to top">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <header class="topbar">
+    <nav class="nav shell" aria-label="Main navigation">
+      <a class="brand" href="#top" aria-label="StereoHOI, back to top"><span class="brand-mark" aria-hidden="true"></span>StereoHOI</a>
+      <div class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#abstract">Abstract</a>
+        <a href="#motion">Videos</a>
+        <a href="#explore">Keyframes</a>
+        <a href="#cases">Cases</a>
+        <a href="#BibTeX">BibTeX</a>
+      </div>
+      <span class="nav-note">HOT3D × SHOW3D</span>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- Academic Title, Authors, Affiliations & Links -->
+    <section class="paper-hero shell-narrow" aria-labelledby="paper-title">
+      <p class="publication-acronym">StereoHOI · Project Page</p>
+      <h1 class="publication-title" id="paper-title"><em>StereoHOI:</em> Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos</h1>
+
+      <div class="publication-authors">
+        <span>Qiwei Wang<sup>1</sup>,</span>
+        <span>Xiangting Meng<sup>1</sup>,</span>
+        <span>Xingxing Zuo<sup>2,&dagger;</sup>,</span>
+        <span>Yujiao Shi<sup>1,&dagger;</sup></span>
+      </div>
+      <div class="publication-affiliations">
+        <span><sup>1</sup>ShanghaiTech University</span>
+        <span><sup>2</sup>Mohamed bin Zayed University of Artificial Intelligence (MBZUAI)</span>
+      </div>
+      <div class="publication-notes">
+        <sup>&dagger;</sup>Corresponding authors.
+      </div>
+
+      <div class="publication-links" aria-label="Project links">
+        <span class="button button-soon" aria-disabled="true" title="Paper preprint coming soon on arXiv">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l4.5 4.5v14.5H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 2.5V7h4.5M9 12h6.5M9 15.5h6.5M9 19h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Paper</span>
+          <span class="soon-tag">arXiv Coming Soon</span>
+        </span>
+        <span class="button button-soon" aria-disabled="true" title="Code release coming soon">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.5 3 12l5.5 5.5M15.5 6.5 21 12l-5.5 5.5M13.5 4.5l-3 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Code</span>
+          <span class="soon-tag">Coming Soon</span>
+        </span>
+        <a class="button button-primary" href="#overview">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6,4 20,12 6,20" fill="currentColor"/></svg>
+          <span>Overview Video</span>
+        </a>
+        <a class="button button-ghost" href="#motion">
+          <span>Interactive Showcase</span>
+          <span aria-hidden="true">↓</span>
+        </a>
+        <a class="button button-ghost" href="#BibTeX">
+          <span>BibTeX</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- Overview Video -->
+    <section class="overview-section shell-narrow" id="overview" aria-labelledby="overview-title">
+      <div class="overview-frame">
+        <div class="overview-head">
+          <div class="overview-head-left">
+            <span class="eyebrow" id="overview-title">Overview Video</span>
+            <strong>Narrated Method &amp; Results Walkthrough (2:55)</strong>
+          </div>
+          <span class="micro" style="color: var(--mint);">1080p · Audio &amp; Captions</span>
+        </div>
+        <video class="overview-video" id="overviewVideo" controls playsinline preload="metadata" poster="media/overview_poster.jpg" aria-label="StereoHOI Overview Video: motivation, stereo hand architecture, template-free video HOI pipeline, and quantitative and qualitative results on HOT3D and SHOW3D">
+          <source src="media/Overview_Video.mp4" type="video/mp4">
+          Your browser does not support HTML5 video.
+        </video>
+      </div>
+      <p class="overview-caption">
+        StereoHOI adapts a frozen monocular hand foundation model to calibrated egocentric stereo pairs via alternating cross-view attention, directly recovering metric 3D hands that align with stereo-scaled object reconstructions in a shared metric coordinate frame across <strong>HOT3D (Project Aria)</strong> and <strong>SHOW3D (Meta Quest 3)</strong>.
+      </p>
+      <div class="overview-stats" aria-label="Interactive showcase summary">
+        <div><span>Motion Videos</span><strong>8 clips <em class="meta-sub">(4 HOT3D + 4 SHOW3D)</em></strong></div>
+        <div><span>Synchronized Keyframes</span><strong>4 sequences</strong></div>
+        <div><span>Object Showcase</span><strong>6 multi-view scenes</strong></div>
+        <div><span>Reconstruction Mode</span><strong>Template-free stereo video</strong></div>
+      </div>
+    </section>
+
+    <!-- Abstract -->
+    <section class="section abstract-section" id="abstract" aria-labelledby="abstract-title">
+      <div class="shell-narrow abstract-box">
+        <div class="eyebrow">Paper Summary</div>
+        <h2 id="abstract-title">Abstract</h2>
+        <div class="abstract-body">
+          <p>
+            Reconstructing 3D hand-object interaction (HOI) in physical metric space is important for skill learning in embodied AI and robotic manipulation. Existing HOI recovery approaches mostly rely on RGB observations from monocular images or video streams, where the lack of binocular metric scale makes physical hand-object alignment challenging, often necessitating expensive test-time optimization. While stereo cameras provide binocular disparity cues to resolve metric scale, most existing stereo networks focus primarily on dense surface depth estimation, which cannot directly predict hand keypoints or infer their corresponding metric depths.
+          </p>
+          <p>
+            In this work, we explore stereo vision for recovering 3D hand-object interaction and present <strong>StereoHOI</strong>. Rather than recovering metric hand scale through additional fitting to stereo depth estimates, StereoHOI directly recovers metric hands by fusing monocular hand priors extracted from a frozen hand foundation model within an alternating cross-view attention framework. By encoding the monocular hand priors and camera parameters into conditioned special tokens, StereoHOI implicitly captures binocular disparity cues to predict metric wrist translations and pose residuals. Building on these hands, a template-free video pipeline combines binocular SLAM, stereo-scaled object reconstruction, and parallel spatiotemporal hand and 6D object optimization. This enables placing hands and metric object meshes into a shared metric coordinate frame, simplifying hand-object alignment and supporting video-based interaction recovery. Code will be released to benefit the research community.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 Curated Motion Videos -->
+    <section class="section motion-section" id="motion" aria-labelledby="motion-title">
+      <div class="shell">
+        <div class="section-head">
+          <div><div class="eyebrow">01 / Curated motion videos</div><h2 id="motion-title">See the reconstruction move.</h2></div>
+          <p class="section-intro">Eight clips across HOT3D (Project Aria, 30 fps) and SHOW3D (Meta Quest 3, 15 fps) pair left-camera video with predicted hand and object mesh overlays on the left and synchronized camera-frame 3D motion on the right.</p>
+        </div>
+        <div class="motion-layout">
+          <div class="motion-player">
+            <div class="motion-player-head">
+              <div>
+                <div class="motion-player-meta">
+                  <span class="dataset-badge badge-hot3d" id="motionDatasetBadge">HOT3D</span>
+                  <span class="eyebrow" id="motionClip">CLIP 2227</span>
+                </div>
+                <h3 id="motionObject">Orange juice carton</h3>
+              </div>
+              <span class="micro" id="motionSensor">Project Aria · 30 fps</span>
+            </div>
+            <div class="motion-perspectives" aria-hidden="true">
+              <span id="motionLeftLabel">LEFT RGB + MESH OVERLAY</span>
+              <span id="motionRightLabel">ARIA CAMERA-COORDINATE 3D</span>
+            </div>
+            <video class="motion-video" id="motionVideo" controls playsinline muted loop preload="metadata" poster="media/hot3d-clip-002227/poster.jpg" src="media/hot3d-clip-002227/stereohoi.mp4" aria-label="HOT3D clip 2227, Orange juice carton: left RGB mesh overlay and synchronized 3D motion in Project Aria left-camera coordinates">Your browser does not support HTML video.</video>
+            <div class="motion-player-foot">
+              <div>
+                <small>Source frames &amp; capture rate</small>
+                <strong id="motionFrames">0–149 of 150 · 30 fps · 5.00 s</strong>
+              </div>
+              <p id="motionFootNote">Consecutive source frames at native capture rate (30 fps on HOT3D Aria, 15 fps on SHOW3D Quest 3). Both views advance together.</p>
+            </div>
+          </div>
+          <div class="motion-sidebar">
+            <div class="dataset-filters" role="group" aria-label="Filter motion clips by dataset">
+              <button class="filter-pill active" type="button" data-filter="all" aria-pressed="true">All (8)</button>
+              <button class="filter-pill" type="button" data-filter="HOT3D" aria-pressed="false"><span class="filter-dot dot-hot3d" aria-hidden="true"></span>HOT3D (4)</button>
+              <button class="filter-pill" type="button" data-filter="SHOW3D" aria-pressed="false"><span class="filter-dot dot-show3d" aria-hidden="true"></span>SHOW3D (4)</button>
+            </div>
+            <div class="motion-list" id="motionList" aria-label="Select a motion video">
+              <button class="motion-card active" type="button" data-motion="hot3d-2227" data-clip="2227" data-dataset="HOT3D" data-sensor="Project Aria" data-media="media/hot3d-clip-002227" data-title="Orange juice carton" data-frames="0–149" data-total="150" data-fps="30" data-duration="5.00 s" aria-pressed="true" aria-controls="motionVideo"><span class="motion-card-index">01</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-hot3d">HOT3D</span><small>CLIP 2227</small></span><strong>Orange juice carton</strong><span class="motion-card-meta">150 frames · 30 fps · 5.00 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="hot3d-2056" data-clip="2056" data-dataset="HOT3D" data-sensor="Project Aria" data-media="media/hot3d-clip-002056" data-title="Mustard bottle" data-frames="0–149" data-total="150" data-fps="30" data-duration="5.00 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">02</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-hot3d">HOT3D</span><small>CLIP 2056</small></span><strong>Mustard bottle</strong><span class="motion-card-meta">150 frames · 30 fps · 5.00 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="hot3d-1886" data-clip="1886" data-dataset="HOT3D" data-sensor="Project Aria" data-media="media/hot3d-clip-001886" data-title="Rubik’s cube" data-frames="0–84" data-total="150" data-fps="30" data-duration="2.83 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">03</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-hot3d">HOT3D</span><small>CLIP 1886</small></span><strong>Rubik’s cube</strong><span class="motion-card-meta">85 frames · 30 fps · 2.83 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="hot3d-2322" data-clip="2322" data-dataset="HOT3D" data-sensor="Project Aria" data-media="media/hot3d-clip-002322" data-title="Moka pot" data-frames="0–109" data-total="150" data-fps="30" data-duration="3.67 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">04</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-hot3d">HOT3D</span><small>CLIP 2322</small></span><strong>Moka pot</strong><span class="motion-card-meta">110 frames · 30 fps · 3.67 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="show3d-9017" data-clip="9017" data-dataset="SHOW3D" data-sensor="Meta Quest 3" data-media="media/show3d-clip-009017" data-title="Mustard bottle" data-frames="0–149" data-total="150" data-fps="15" data-duration="10.00 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">05</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-show3d">SHOW3D</span><small>CLIP 9017</small></span><strong>Mustard bottle</strong><span class="motion-card-meta">150 frames · 15 fps · 10.00 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="show3d-9005" data-clip="9005" data-dataset="SHOW3D" data-sensor="Meta Quest 3" data-media="media/show3d-clip-009005" data-title="Waffles box" data-frames="0–149" data-total="150" data-fps="15" data-duration="10.00 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">06</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-show3d">SHOW3D</span><small>CLIP 9005</small></span><strong>Waffles box</strong><span class="motion-card-meta">150 frames · 15 fps · 10.00 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="show3d-9011" data-clip="9011" data-dataset="SHOW3D" data-sensor="Meta Quest 3" data-media="media/show3d-clip-009011" data-title="Ranch bottle" data-frames="0–149" data-total="150" data-fps="15" data-duration="10.00 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">07</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-show3d">SHOW3D</span><small>CLIP 9011</small></span><strong>Ranch bottle</strong><span class="motion-card-meta">150 frames · 15 fps · 10.00 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+              <button class="motion-card" type="button" data-motion="show3d-9014" data-clip="9014" data-dataset="SHOW3D" data-sensor="Meta Quest 3" data-media="media/show3d-clip-009014" data-title="Dinosaur toy" data-frames="0–149" data-total="150" data-fps="15" data-duration="10.00 s" aria-pressed="false" aria-controls="motionVideo"><span class="motion-card-index">08</span><span class="motion-card-copy"><span class="motion-card-top"><span class="dataset-badge badge-show3d">SHOW3D</span><small>CLIP 9014</small></span><strong>Dinosaur toy</strong><span class="motion-card-meta">150 frames · 15 fps · 10.00 s</span></span><span class="motion-card-arrow" aria-hidden="true">→</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="motion-provenance">
+          <strong>Prediction &amp; refinement pipeline</strong>
+          <p>All clips run our complete template-free StereoHOI video reconstruction and refinement pipeline across both hands and objects: per-frame stereo hand reconstruction followed by spatiotemporal hand optimization, binocular SLAM and stereo-scaled multi-view object reconstruction with 6D pose tracking and temporal optimization, and optional contact-aware hand–object refinement. No ground-truth CAD models, object poses, or hand poses are used as inputs. Every clip renders consecutive source frames at native capture rate (30 fps on HOT3D, 15 fps on SHOW3D) without display-only smoothing.</p>
+        </div>
+        <p class="motion-status" id="motionStatus" role="status">Loading HOT3D clip 2227…</p>
+      </div>
+    </section>
+
+    <!-- 02 Temporal Reconstruction Keyframes -->
+    <section class="section" id="explore" aria-labelledby="explore-title">
+      <div class="shell">
+        <div class="section-head">
+          <div><div class="eyebrow">02 / Temporal reconstruction</div><h2 id="explore-title">Follow the interaction through time.</h2></div>
+          <p class="section-intro">Left-camera overlay, 3D side view, and 3D top view show the same frame side by side across two HOT3D and two SHOW3D sequences. Each sequence presents five sampled real-video keyframes.</p>
+        </div>
+        <div class="explorer">
+          <div class="explorer-top">
+            <div class="clip-tabs" role="tablist" aria-label="Select a keyframe sequence">
+              <button class="clip-tab" id="tab-hot3d-2227" type="button" role="tab" aria-selected="false" data-clip="hot3d-2227"><span class="dataset-badge badge-hot3d">HOT3D</span><span>2227 · Orange juice carton</span></button>
+              <button class="clip-tab active" id="tab-hot3d-2308" type="button" role="tab" aria-selected="true" data-clip="hot3d-2308"><span class="dataset-badge badge-hot3d">HOT3D</span><span>2308 · Plate &amp; spatula</span></button>
+              <button class="clip-tab" id="tab-show3d-9005" type="button" role="tab" aria-selected="false" data-clip="show3d-9005"><span class="dataset-badge badge-show3d">SHOW3D</span><span>9005 · Waffles box</span></button>
+              <button class="clip-tab" id="tab-show3d-9017" type="button" role="tab" aria-selected="false" data-clip="show3d-9017"><span class="dataset-badge badge-show3d">SHOW3D</span><span>9017 · Mustard bottle</span></button>
+            </div>
+            <div class="live-pill micro">StereoHOI · Template-Free Video Pipeline</div>
+          </div>
+          <div class="stage" id="stage" role="tabpanel" aria-live="off" aria-labelledby="tab-hot3d-2308">
+            <div class="view view-main"><span class="view-tag" id="rgbViewTag">01 / RGB + MESH</span><canvas id="rgbView" width="1280" height="960" role="img"></canvas></div>
+            <div class="view"><span class="view-tag">02 / SIDE VIEW</span><canvas id="sideView" width="860" height="960" role="img"></canvas></div>
+            <div class="view"><span class="view-tag">03 / TOP VIEW</span><canvas id="topView" width="860" height="960" role="img"></canvas></div>
+          </div>
+          <div class="stage-note" id="loadStatus" role="status">Loading the three views…</div>
+          <div class="controls">
+            <div class="transport" aria-label="Keyframe controls">
+              <button class="icon-button" id="prevFrame" type="button" aria-label="Previous keyframe">←</button>
+              <button class="icon-button play" id="playFrames" type="button" aria-label="Play keyframes">▶</button>
+              <button class="icon-button" id="nextFrame" type="button" aria-label="Next keyframe">→</button>
+            </div>
+            <div class="seek-wrap">
+              <input id="frameRange" type="range" min="0" max="4" step="1" value="0" aria-label="Browse keyframes">
+              <div class="frame-ticks" id="frameTicks" aria-label="Available frames"></div>
+            </div>
+            <div class="frame-display"><span>Current frame</span><strong id="frameReadout">040 / 150</strong></div>
+          </div>
+          <div class="sequence-note">
+            <div class="sequence-note-copy" id="sequenceDescription"></div>
+            <div class="micro" id="frameCount">01 / 05</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 Six-Object Showcase -->
+    <section class="section" id="cases" aria-labelledby="cases-title">
+      <div class="shell">
+        <div class="section-head">
+          <div><div class="eyebrow">03 / Selected objects</div><h2 id="cases-title">Six shapes, two headsets.</h2></div>
+          <p class="section-intro">Three HOT3D (Project Aria) and three SHOW3D (Meta Quest 3) interactions spanning rigid cartons, bottles, angular cubes, and two-object manipulation. Select a card to inspect the stereo inputs, hand meshes, and 3D grasp.</p>
+        </div>
+        <div class="gallery" id="gallery" aria-label="Selected reconstruction cases"></div>
+        <p class="gallery-note">All six cards show full-pipeline StereoHOI reconstructions at selected frames. Checkerboard floors, drop shadows, and display camera viewpoints are for visualization only and are not used during reconstruction.</p>
+      </div>
+    </section>
+
+    <!-- 04 Reading the Result -->
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="shell">
+        <div class="section-head">
+          <div><div class="eyebrow">04 / Reading the result</div><h2 id="about-title">From stereo pixels to 3D space.</h2></div>
+          <p class="section-intro">Together, the synchronized views verify whether predicted hands and objects align in the image, maintain physical contact in 3D space, and stay coherent across time on both Aria and Quest 3.</p>
+        </div>
+        <div class="method-grid">
+          <article class="method-card"><span>01 — IMAGE</span><h3>Image overlay</h3><p>Project predicted hands and objects onto the left camera view (Aria RGB on HOT3D, Quest 3 stereo grayscale on SHOW3D) to inspect silhouettes, scale, and contact locations.</p></article>
+          <article class="method-card"><span>02 — SPACE</span><h3>Fixed 3D views</h3><p>Inspect complete hand and object meshes from side, top, and oblique studio viewpoints to evaluate 3D geometry and grasp contact beyond a single 2D projection.</p></article>
+          <article class="method-card"><span>03 — TIME</span><h3>Coupled motion over time</h3><p>Follow grasping, translation, and rotation across consecutive real-video frames with stereo-scaled per-clip object meshes and template-free spatiotemporal refinement.</p></article>
+        </div>
+        <p class="protocol">All visualizations across HOT3D (Project Aria, 30 fps) and SHOW3D (Meta Quest 3, 15 fps) run our complete template-free StereoHOI video pipeline: per-frame stereo hand reconstruction, binocular SLAM and stereo-scaled object reconstruction, spatiotemporal hand and 6D object optimization, and optional contact-aware hand–object refinement. No ground-truth CAD models, object poses, or hand poses are used as inputs.</p>
+      </div>
+    </section>
+
+    <!-- BibTeX -->
+    <section class="section bibtex-section" id="BibTeX" aria-labelledby="bibtex-title">
+      <div class="shell-narrow">
+        <div class="bibtex-card">
+          <div class="bibtex-header">
+            <h2 id="bibtex-title">BibTeX</h2>
+            <button class="copy-bibtex-btn" id="copyBibtexBtn" type="button" title="Copy BibTeX to clipboard">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              <span class="copy-text">Copy</span>
+            </button>
+          </div>
+          <pre id="bibtex-code"><code>@article{wang2026stereohoi,
+  title={StereoHOI: Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos},
+  author={Wang, Qiwei and Meng, Xiangting and Zuo, Xingxing and Shi, Yujiao},
+  journal={arXiv preprint},
+  year={2026}
+}</code></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer shell">
+    <span><strong>StereoHOI</strong> · Metric 3D Hand-Object Interaction Recovery from Egocentric Stereo Videos</span>
+    <span>ShanghaiTech University &amp; MBZUAI · 2026</span>
+  </footer>
+
+  <dialog id="caseDialog" aria-labelledby="dialogHeading">
+    <div class="dialog-top">
+      <div class="dialog-title">
+        <div class="dialog-meta">
+          <span class="dataset-badge badge-hot3d" id="dialogBadge">HOT3D</span>
+          <small id="dialogClip"></small>
+        </div>
+        <h3 id="dialogHeading"></h3>
+      </div>
+      <button class="dialog-close" id="dialogClose" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="dialog-image"><canvas id="dialogCanvas" width="2320" height="600" role="img" aria-label="Full multiview visualization of the selected clip"></canvas></div>
+    <div class="dialog-bottom">
+      <p id="dialogDescription"></p>
+      <a class="button button-ghost" id="dialogOriginal" target="_blank" rel="noopener" href="six-object-showcase/figure_six_20261123_2x.png">Open high-resolution figure ↗</a>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      "use strict";
+      const sequenceData = {
+        "hot3d-2227": {
+          dataset: "HOT3D",
+          sensor: "Project Aria",
+          clip: "2227",
+          name: "Orange juice carton",
+          totalFrames: 150,
+          frames: [28, 126, 133, 144, 148],
+          image: "temporal-keyframes/hot3d-2227-ours.png",
+          description: "Both hands hold and reorient the orange juice carton in Project Aria stereo video, with fixed object geometry and contact-aware hand–object refinement."
+        },
+        "hot3d-2308": {
+          dataset: "HOT3D",
+          sensor: "Project Aria",
+          clip: "2308",
+          name: "Plate & spatula",
+          totalFrames: 150,
+          frames: [40, 52, 64, 92, 135],
+          image: "temporal-keyframes/hot3d-2308-ours.png",
+          description: "Two hands manipulate a bamboo plate and a red spatula simultaneously, maintaining coherent bimanual contact across all three views."
+        },
+        "show3d-9005": {
+          dataset: "SHOW3D",
+          sensor: "Meta Quest 3",
+          clip: "9005",
+          name: "Waffles box",
+          totalFrames: 150,
+          frames: [12, 42, 75, 108, 138],
+          image: "temporal-keyframes/show3d-9005-ours.png",
+          description: "Bimanual grasp and rotation of a waffles box in Meta Quest 3 stereo video, reconstructed with stereo-scaled object tracking and hand–object refinement."
+        },
+        "show3d-9017": {
+          dataset: "SHOW3D",
+          sensor: "Meta Quest 3",
+          clip: "9017",
+          name: "Mustard bottle",
+          totalFrames: 150,
+          frames: [12, 42, 75, 108, 138],
+          image: "temporal-keyframes/show3d-9017-ours.png",
+          description: "Fingers wrap and reorient a mustard bottle across Meta Quest 3 frames, showing crisp alignment across left stereo, side, and top views."
+        }
+      };
+      const figureURL = "six-object-showcase/figure_six_20261123_2x.png";
+      const cases = [
+        { dataset: "HOT3D", sensor: "Project Aria", clip: "1886", name: "Rubik’s cube", frame: 4, x: 45, y: 15, description: "Both hands rotate a Rubik’s cube in Project Aria stereo video, showing crisp bimanual finger alignment relative to the cube faces." },
+        { dataset: "HOT3D", sensor: "Project Aria", clip: "2227", name: "Orange juice carton", frame: 133, x: 1815, y: 15, description: "Both hands hold and turn an orange juice carton on HOT3D (Project Aria) with template-free StereoHOI reconstruction." },
+        { dataset: "HOT3D", sensor: "Project Aria", clip: "2308", name: "Plate & spatula", frame: 92, x: 45, y: 485, description: "Two hands manipulate a bamboo plate and a red spatula simultaneously in one unified camera frame. Explore five frames in three views above." },
+        { dataset: "SHOW3D", sensor: "Meta Quest 3", clip: "9017", name: "Mustard bottle", frame: 16, x: 1815, y: 485, description: "Template-free bimanual grasp reconstruction of a yellow mustard bottle captured on Meta Quest 3 monochrome stereo cameras." },
+        { dataset: "SHOW3D", sensor: "Meta Quest 3", clip: "9005", name: "Waffles box", frame: 108, x: 45, y: 955, description: "Bimanual handling of a textured waffles box reconstructed from Quest 3 stereo without ground-truth CAD or poses." },
+        { dataset: "SHOW3D", sensor: "Meta Quest 3", clip: "9011", name: "Ranch bottle", frame: 1, x: 1815, y: 955, description: "Left hand stabilizes the ranch bottle while the right hand engages the green cap on Meta Quest 3." }
+      ];
+
+      const $ = (selector) => document.querySelector(selector);
+      const badgeClassFor = (dataset) => "dataset-badge " + (dataset === "SHOW3D" ? "badge-show3d" : "badge-hot3d");
+
+      /* Scroll-to-top button */
+      const scrollBtn = $("#scrollToTop");
+      window.addEventListener("scroll", () => {
+        scrollBtn.classList.toggle("visible", window.scrollY > 420);
+      }, { passive: true });
+      scrollBtn.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      /* BibTeX one-click copy */
+      const copyBtn = $("#copyBibtexBtn");
+      const bibtexCode = $("#bibtex-code");
+      if (copyBtn && bibtexCode) {
+        copyBtn.addEventListener("click", async () => {
+          const text = bibtexCode.textContent.trim();
+          const label = copyBtn.querySelector(".copy-text");
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch (_) {
+            const area = document.createElement("textarea");
+            area.value = text;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand("copy");
+            document.body.removeChild(area);
+          }
+          copyBtn.classList.add("copied");
+          if (label) label.textContent = "Copied!";
+          window.setTimeout(() => {
+            copyBtn.classList.remove("copied");
+            if (label) label.textContent = "Copy";
+          }, 2000);
+        });
+      }
+
+      /* 01 Motion Videos */
+      const motionVideo = $("#motionVideo");
+      const motionButtons = [...document.querySelectorAll(".motion-card")];
+      const filterButtons = [...document.querySelectorAll(".filter-pill")];
+      let currentMotionKey = "hot3d-2227";
+      let currentMotionLabel = "HOT3D clip 2227";
+
+      function selectMotionVideo(button, force = false) {
+        if (!button) return;
+        const motionKey = button.dataset.motion;
+        if (!force && motionKey === currentMotionKey) return;
+        motionVideo.pause();
+        currentMotionKey = motionKey;
+        const dataset = button.dataset.dataset;
+        const clip = button.dataset.clip;
+        const sensor = button.dataset.sensor;
+        const fps = button.dataset.fps;
+        const frames = button.dataset.frames;
+        const total = button.dataset.total;
+        const duration = button.dataset.duration;
+        const title = button.dataset.title;
+        currentMotionLabel = dataset + " clip " + clip;
+
+        motionButtons.forEach((candidate) => {
+          const selected = candidate === button;
+          candidate.classList.toggle("active", selected);
+          candidate.setAttribute("aria-pressed", String(selected));
+        });
+
+        const mediaRoot = button.dataset.media + "/";
+        motionVideo.setAttribute("poster", mediaRoot + "poster.jpg");
+        motionVideo.setAttribute("src", mediaRoot + "stereohoi.mp4");
+        motionVideo.setAttribute(
+          "aria-label",
+          dataset + " clip " + clip + ", " + title + ": left " +
+          (dataset === "SHOW3D" ? "stereo" : "RGB") +
+          " mesh overlay and synchronized 3D motion in " + sensor + " left-camera coordinates"
+        );
+
+        const badge = $("#motionDatasetBadge");
+        badge.textContent = dataset;
+        badge.className = badgeClassFor(dataset);
+        $("#motionClip").textContent = "CLIP " + clip;
+        $("#motionObject").textContent = title;
+        $("#motionSensor").textContent = sensor + " · " + fps + " fps";
+        $("#motionLeftLabel").textContent = dataset === "SHOW3D" ? "LEFT STEREO + MESH OVERLAY" : "LEFT RGB + MESH OVERLAY";
+        $("#motionRightLabel").textContent = dataset === "SHOW3D" ? "QUEST 3 CAMERA-COORDINATE 3D" : "ARIA CAMERA-COORDINATE 3D";
+        $("#motionFrames").textContent = frames + " of " + total + " · " + fps + " fps · " + duration;
+        $("#motionStatus").textContent = "Loading " + currentMotionLabel + "…";
+        motionVideo.load();
+      }
+
+      motionButtons.forEach((button) => button.addEventListener("click", () => selectMotionVideo(button)));
+
+      function applyDatasetFilter(filter) {
+        filterButtons.forEach((pill) => {
+          const active = pill.dataset.filter === filter;
+          pill.classList.toggle("active", active);
+          pill.setAttribute("aria-pressed", String(active));
+        });
+        let activeStillVisible = false;
+        let firstVisible = null;
+        motionButtons.forEach((card) => {
+          const visible = filter === "all" || card.dataset.dataset === filter;
+          card.hidden = !visible;
+          if (visible) {
+            if (!firstVisible) firstVisible = card;
+            if (card.dataset.motion === currentMotionKey) activeStillVisible = true;
+          }
+        });
+        if (!activeStillVisible && firstVisible) {
+          selectMotionVideo(firstVisible);
+        }
+      }
+
+      filterButtons.forEach((pill) => pill.addEventListener("click", () => applyDatasetFilter(pill.dataset.filter)));
+
+      motionVideo.addEventListener("loadedmetadata", () => {
+        $("#motionStatus").textContent = currentMotionLabel + " is ready to play.";
+      });
+      motionVideo.addEventListener("error", () => {
+        $("#motionStatus").textContent = "Video could not be loaded for " + currentMotionLabel + ".";
+      });
+      if (motionVideo.error) {
+        $("#motionStatus").textContent = "Video could not be loaded for " + currentMotionLabel + ".";
+      } else if (motionVideo.readyState >= 1) {
+        $("#motionStatus").textContent = currentMotionLabel + " is ready to play.";
+      }
+
+      /* 02 Temporal Keyframe Explorer */
+      const sequenceImages = new Map();
+      let activeClip = "hot3d-2308";
+      let frameIndex = 0;
+      let playTimer = null;
+      let selectionToken = 0;
+      let figureImage = null;
+
+      function imageFor(src) {
+        return new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = () => reject(new Error("Could not load image assets"));
+          image.src = src;
+        });
+      }
+      function drawCrop(canvas, image, x, y, width, height) {
+        const context = canvas.getContext("2d", { alpha: false });
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, x, y, width, height, 0, 0, canvas.width, canvas.height);
+      }
+      function pause() {
+        if (playTimer !== null) window.clearInterval(playTimer);
+        playTimer = null;
+        $("#playFrames").textContent = "▶";
+        $("#playFrames").setAttribute("aria-label", "Play keyframes");
+      }
+      function renderFrame() {
+        const sequence = sequenceData[activeClip];
+        const image = sequenceImages.get(activeClip);
+        const frame = sequence.frames[frameIndex];
+        const y = 128 + frameIndex * 980;
+        if (image) {
+          drawCrop($("#rgbView"), image, 24, y, 1280, 960);
+          drawCrop($("#sideView"), image, 1324, y, 860, 960);
+          drawCrop($("#topView"), image, 2204, y, 860, 960);
+        }
+        $("#rgbViewTag").textContent = sequence.dataset === "SHOW3D" ? "01 / LEFT STEREO + MESH" : "01 / RGB + MESH";
+        $("#frameRange").max = String(sequence.frames.length - 1);
+        $("#frameRange").value = String(frameIndex);
+        $("#frameReadout").textContent = String(frame).padStart(3, "0") + " / " + sequence.totalFrames;
+        $("#frameCount").textContent = String(frameIndex + 1).padStart(2, "0") + " / " + String(sequence.frames.length).padStart(2, "0");
+
+        const descWrap = $("#sequenceDescription");
+        const badge = document.createElement("span");
+        badge.className = badgeClassFor(sequence.dataset);
+        badge.textContent = sequence.dataset;
+        const label = document.createElement("strong");
+        label.textContent = "clip " + sequence.clip;
+        const text = document.createTextNode(" · " + sequence.description);
+        descWrap.replaceChildren(badge, label, text);
+
+        $("#frameTicks").replaceChildren(...sequence.frames.map((value, index) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "f" + String(value).padStart(3, "0");
+          button.className = index === frameIndex ? "active" : "";
+          button.setAttribute("aria-label", "Go to frame " + value);
+          button.addEventListener("click", () => { frameIndex = index; renderFrame(); });
+          return button;
+        }));
+        ["rgbView", "sideView", "topView"].forEach((id) => {
+          $("#" + id).setAttribute(
+            "aria-label",
+            sequence.dataset + " clip " + sequence.clip + ", frame " + frame + ", " +
+            ({
+              rgbView: sequence.dataset === "SHOW3D" ? "Left stereo mesh overlay" : "RGB mesh overlay",
+              sideView: "3D side view",
+              topView: "3D top view"
+            }[id])
+          );
+        });
+      }
+      async function selectClip(clipKey) {
+        if (!sequenceData[clipKey]) return;
+        pause();
+        activeClip = clipKey;
+        frameIndex = 0;
+        const token = ++selectionToken;
+        const sequence = sequenceData[clipKey];
+        document.querySelectorAll(".clip-tab").forEach((tab) => {
+          const active = tab.dataset.clip === clipKey;
+          tab.classList.toggle("active", active);
+          tab.setAttribute("aria-selected", String(active));
+        });
+        $("#stage").setAttribute("aria-labelledby", "tab-" + clipKey);
+        $("#loadStatus").textContent = "Loading three views for " + sequence.dataset + " clip " + sequence.clip + "…";
+        renderFrame();
+        try {
+          if (!sequenceImages.has(clipKey)) {
+            const image = await imageFor(sequence.image);
+            if (image.naturalWidth !== 3088 || image.naturalHeight !== 5032) {
+              throw new Error("Image dimensions do not match the expected 3088x5032 layout");
+            }
+            sequenceImages.set(clipKey, image);
+          }
+          if (token !== selectionToken) return;
+          renderFrame();
+          $("#loadStatus").textContent = sequence.dataset + " · " + sequence.sensor + " · " + sequence.frames.length + " sampled real-video keyframes across three synchronized views";
+        } catch (error) {
+          if (token === selectionToken) {
+            $("#loadStatus").textContent = "Keyframe assets could not be loaded for " + sequence.dataset + " clip " + sequence.clip + ".";
+          }
+        }
+      }
+      function step(delta) {
+        const count = sequenceData[activeClip].frames.length;
+        frameIndex = (frameIndex + delta + count) % count;
+        renderFrame();
+      }
+      document.querySelectorAll(".clip-tab").forEach((tab) => tab.addEventListener("click", () => selectClip(tab.dataset.clip)));
+      $("#prevFrame").addEventListener("click", () => step(-1));
+      $("#nextFrame").addEventListener("click", () => step(1));
+      $("#frameRange").addEventListener("input", (event) => { frameIndex = Number(event.target.value); renderFrame(); });
+      $("#playFrames").addEventListener("click", () => {
+        if (playTimer !== null) return pause();
+        if (!sequenceImages.has(activeClip)) return;
+        $("#playFrames").textContent = "Ⅱ";
+        $("#playFrames").setAttribute("aria-label", "Pause keyframes");
+        playTimer = window.setInterval(() => step(1), 1150);
+      });
+      document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+
+      /* 03 Six-Object Showcase & Modal */
+      function paintCase(canvas, scene, full = false) {
+        if (!figureImage) return;
+        const crop = full
+          ? [scene.x * 2, scene.y * 2, 1740 * 2, 450 * 2]
+          : [(scene.x + 1340) * 2, (scene.y + 55) * 2, 385 * 2, 385 * 2];
+        drawCrop(canvas, figureImage, ...crop);
+      }
+      const dialog = $("#caseDialog");
+      function openCase(scene) {
+        const badge = $("#dialogBadge");
+        badge.textContent = scene.dataset;
+        badge.className = badgeClassFor(scene.dataset);
+        $("#dialogClip").textContent = "CLIP " + scene.clip + " · FRAME " + String(scene.frame).padStart(3, "0") + " · " + scene.sensor;
+        $("#dialogHeading").textContent = scene.name;
+        $("#dialogDescription").textContent = scene.description;
+        paintCase($("#dialogCanvas"), scene, true);
+        dialog.showModal();
+      }
+      $("#dialogClose").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+
+      const gallery = $("#gallery");
+      cases.forEach((scene, index) => {
+        const button = document.createElement("button");
+        button.className = "case";
+        button.type = "button";
+        button.setAttribute("aria-label", "View full visualization of " + scene.dataset + " clip " + scene.clip + ", " + scene.name);
+
+        const art = document.createElement("span");
+        art.className = "case-art";
+        const canvas = document.createElement("canvas");
+        canvas.width = 770;
+        canvas.height = 770;
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", scene.dataset + " clip " + scene.clip + " 3D hand–object interaction");
+        art.append(canvas);
+
+        const copy = document.createElement("span");
+        copy.className = "case-copy";
+        const copyLeft = document.createElement("span");
+        const metaRow = document.createElement("span");
+        metaRow.className = "case-meta-row";
+        const badge = document.createElement("span");
+        badge.className = badgeClassFor(scene.dataset);
+        badge.textContent = scene.dataset;
+        const small = document.createElement("small");
+        small.textContent = "0" + (index + 1) + " / CLIP " + scene.clip + " · F" + String(scene.frame).padStart(3, "0");
+        metaRow.append(badge, small);
+        const title = document.createElement("h3");
+        title.textContent = scene.name;
+        copyLeft.append(metaRow, title);
+
+        const arrow = document.createElement("span");
+        arrow.className = "case-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "↗";
+        copy.append(copyLeft, arrow);
+
+        button.append(art, copy);
+        button.addEventListener("click", () => openCase(scene));
+        gallery.append(button);
+        scene.canvas = canvas;
+      });
+
+      imageFor(figureURL).then((image) => {
+        if (image.naturalWidth !== 7200 || image.naturalHeight !== 2870) {
+          throw new Error("Case figure dimensions do not match 7200x2870");
+        }
+        figureImage = image;
+        cases.forEach((scene) => paintCase(scene.canvas, scene));
+      }).catch(() => {
+        gallery.querySelectorAll("canvas").forEach((canvas) => canvas.setAttribute("aria-label", "Case figure could not be loaded"));
+      });
+
+      selectClip(activeClip);
+    })();
+  </script>
+</body>
+</html>
